@@ -101,7 +101,7 @@ func (leap) process(s *state) {
 	s.msg.Actor.SendInfo("You leap at " + whatMob.Name + "!")
 	s.msg.Observers.SendInfo(s.actor.Name + " leaps at " + whatMob.Name + "!")
 
-	result := resolveHits(s, whatMob, []float64{1.0}, attackSkillLevel(s), "leap")
+	result := resolveHits(s, whatMob, []float64{1.0}, attackSkillLevel(s), "leap", "")
 	if result.hits > 0 {
 		gained := s.actor.GainChi(config.ChiPerHitFor(s.actor.GetStat("pie"))*result.chiHits(), true)
 		if gained > 0 {

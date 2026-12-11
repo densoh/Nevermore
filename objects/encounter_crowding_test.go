@@ -41,3 +41,14 @@ func TestDelayFirstEncounterComesDueAfterDelay(t *testing.T) {
 		}
 	}
 }
+
+func TestEncounterDroughtBonus(t *testing.T) {
+	cases := []struct{ misses, want int }{
+		{0, 100}, {1, 100}, {2, 120}, {3, 140}, {4, 160}, {7, 220},
+	}
+	for _, c := range cases {
+		if got := EncounterDroughtBonus(c.misses); got != c.want {
+			t.Errorf("EncounterDroughtBonus(%d) = %d, want %d", c.misses, got, c.want)
+		}
+	}
+}

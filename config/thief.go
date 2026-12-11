@@ -31,10 +31,9 @@ func SneakAttackChance(otherAttackers int) int {
 	return max(0, 100-SneakAttackPenaltyPerAttacker*otherAttackers)
 }
 
-// Devious strikes: a thief queues one with "devious <strike>" and it fires in
-// place of the sneak attack on their next hit that would sneak attack. Only
-// one is queued at a time; it waits through target switches and is dropped
-// when no mob left in the room has the thief on its threat table.
+// Devious strikes: a thief attacks with one using "devious <strike> [target]",
+// and it goes in place of the sneak attack if that hit sneak attacks;
+// otherwise the hit is an ordinary one.
 const (
 	DeviousPoison = "apply-poison"
 	DeviousExpose = "expose-weakness"
@@ -45,11 +44,6 @@ var DeviousStrikeTiers = map[string]int{
 	DeviousPoison: 10,
 	DeviousExpose: 10,
 }
-
-// DeviousCooldown is the seconds between changes of readied devious strike.
-// Readying isn't a combat action, so nothing else (stun, the global timer,
-// haste) touches it.
-const DeviousCooldown = 1
 
 // DeviousStrikeOrder lists the strikes for help and status output.
 var DeviousStrikeOrder = []string{DeviousPoison, DeviousExpose}
@@ -64,7 +58,7 @@ var DeviousStrikeHelp = map[string]string{
 	DeviousExpose: "Use your sneak attack to open a gap in the enemy's armor, so every\n" +
 		"weapon fighting it bites deeper for the rest of the fight. The weakness lasts\n" +
 		"until the enemy dies and doesn't stack: against an enemy that is already\n" +
-		"exposed, the strike stays readied and that hit sneak attacks as usual.",
+		"exposed, the strike does nothing.",
 }
 
 // A devious strike is learned from a scroll whose spell is DeviousSpellPrefix
@@ -89,19 +83,26 @@ func DeviousFromSpell(spell string) (string, bool) {
 
 const (
 	// The poison strike ticks PoisonStrikeTicks times, PoisonStrikeInterval
-	// seconds apart, for PoisonStrikeDice d PoisonStrikeSides each tick.
-	PoisonStrikeTicks    = 4
+	// seconds apart, for PoisonStrikeDice d PoisonStrikeSides +
+	// PoisonStrikeFlat each tick.
+	PoisonStrikeTicks    = 3
 	PoisonStrikeInterval = 8
-	PoisonStrikeSides    = 4
+	PoisonStrikeSides    = 3
 
 	// Expose weakness takes this much armor off the mob until it dies (or,
 	// for a permanent mob, until its room resets). It doesn't stack.
 	ExposeWeaknessArmor = 20
 )
 
-// PoisonStrikeDice is floor(1 + stealthRank/4 + (tier-10)/5), the fractions
-// summed before rounding down; never below 1.
+// PoisonStrikeDice is floor(2 + stealthRank/2 + 2*(tier-10)/5), the fractions
+// summed before rounding down; never below 2.
 func PoisonStrikeDice(tier, stealthRank int) int {
-	// Common denominator of 20 so the quarters and fifths sum first.
-	return max(1, (20+5*stealthRank+4*(tier-SneakAttackTier))/20)
+	// Common denominator of 10 so the halves and fifths sum first.
+	return max(2, (20+5*stealthRank+4*(tier-SneakAttackTier))/10)
+}
+
+// PoisonStrikeFlat is the flat poison added to each tick: 1 + (tier-10)/2,
+// never below 1.
+func PoisonStrikeFlat(tier int) int {
+	return max(1, 1+(tier-SneakAttackTier)/2)
 }

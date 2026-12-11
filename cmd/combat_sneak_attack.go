@@ -50,33 +50,22 @@ func sneakAttackDamage(s *state) int {
 	return utils.Roll(config.SneakAttackSides, dice, 0)
 }
 
-// deviousFor picks what a sneak attack hit on whatMob delivers: the queued
-// devious strike, or "" for the sneak attack dice. A queued expose weakness
-// on a mob that's already exposed waits for the next mob, and this hit
-// sneak attacks instead.
-func deviousFor(actor *objects.Character, whatMob *objects.Mob) string {
-	if actor.DeviousStrike == config.DeviousExpose && whatMob.CheckFlag("exposed") {
-		return ""
-	}
-	return actor.DeviousStrike
-}
-
 // deviousCallbacks maps each strike to its hit callback.
 var deviousCallbacks = map[string]string{
 	config.DeviousPoison: "devious-apply-poison",
 	config.DeviousExpose: "devious-expose",
 }
 
-// fireDevious delivers a devious strike that rode in on a hit, once the hit's
-// damage is in, through its hit callback. It clears the queue only when the
-// strike landed: a mob the hit killed takes nothing, and the strike stays
-// queued.
+// fireDevious delivers the devious strike an attack carried, once the hit's
+// damage is in, through its hit callback. A mob the hit killed takes nothing,
+// and expose weakness on a mob that's already exposed does nothing.
 func fireDevious(s *state, whatMob *objects.Mob, strike string) {
 	callback, ok := deviousCallbacks[strike]
 	if !ok || whatMob.Stam.Current <= 0 {
 		return
 	}
 	if strike == config.DeviousExpose && whatMob.CheckFlag("exposed") {
+		s.msg.Actor.SendInfo("The " + whatMob.Name + "'s defenses are already exposed.")
 		return
 	}
 	objects.DeviousHit(s.actor, callback, whatMob)
@@ -89,5 +78,4 @@ func fireDevious(s *state, whatMob *objects.Mob, strike string) {
 		s.msg.Observers.SendInfo(s.actor.Name + " exposes a weakness in the " + whatMob.Name + "'s defenses!")
 	}
 	data.StoreCombatMetric("devious-"+strike, 0, 0, 0, 0, 0, 0, s.actor.CharId, s.actor.Tier, 1, whatMob.MobId)
-	s.actor.DeviousStrike = ""
 }

@@ -48,6 +48,8 @@ func LoopRooms() {
 	for _, r := range ActiveRooms {
 		objects.Rooms[r].LockRoom(strconv.Itoa(r)+":RoomTick", true)
 		if len(objects.Rooms[r].Chars.Contents) <= 0 {
+			// The spawn drought only builds while someone is here.
+			objects.Rooms[r].EncounterDrought = 0
 			if !time.Time.IsZero(objects.Rooms[r].EvacuateTime) &&
 				time.Now().Sub(objects.Rooms[r].EvacuateTime).Seconds() > float64(config.RoomClearTimer) {
 				DeactivateRoom(r)

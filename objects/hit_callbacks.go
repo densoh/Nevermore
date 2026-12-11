@@ -107,13 +107,14 @@ var burn = DoT{
 }
 
 // poisonStrike is the thief's devious poison: PoisonStrikeDice d
-// PoisonStrikeSides poison damage a tick, sized by whoever applied it last.
+// PoisonStrikeSides + PoisonStrikeFlat poison damage a tick, sized by whoever
+// applied it last.
 var poisonStrike = DoT{
 	Effect:   "poison",
 	Ticks:    config.PoisonStrikeTicks,
 	Interval: config.PoisonStrikeInterval,
 	Damage: func(ctx *HitContext) int {
-		return utils.Roll(config.PoisonStrikeSides, config.PoisonStrikeDice(ctx.Tier, ctx.StealthRank), 0)
+		return utils.Roll(config.PoisonStrikeSides, config.PoisonStrikeDice(ctx.Tier, ctx.StealthRank), config.PoisonStrikeFlat(ctx.Tier))
 	},
 	// The poison strike's opening line is sent by the attack round, in order
 	// with the hit's own messages.

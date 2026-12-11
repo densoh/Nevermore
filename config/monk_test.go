@@ -6,11 +6,11 @@ import (
 )
 
 func TestCalcManaMonkScalesOnPiety(t *testing.T) {
-	if got := CalcMana(1, 30, 10, MONK); got != 7 {
-		t.Errorf("tier 1 pie 10 = %d, want 7", got)
+	if got := CalcMana(1, 30, 10, MONK); got != 8 {
+		t.Errorf("tier 1 pie 10 = %d, want 8", got)
 	}
-	if got := CalcMana(25, 5, 25, MONK); got != 287 {
-		t.Errorf("tier 25 pie 25 = %d, want 287", got)
+	if got := CalcMana(25, 5, 25, MONK); got != 312 {
+		t.Errorf("tier 25 pie 25 = %d, want 312", got)
 	}
 	// Intelligence must not matter for monks.
 	if CalcMana(10, 5, 15, MONK) != CalcMana(10, 40, 15, MONK) {

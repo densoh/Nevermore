@@ -2,7 +2,6 @@ package objects
 
 import (
 	"log"
-	"math"
 	"math/rand"
 	"strconv"
 
@@ -412,14 +411,14 @@ func casterMinorHealRoll(tier int, pie float64) float64 {
 	return minorHeal(tier, pie, config.CasterMinorHealTierDiv)
 }
 
-// minorHeal is vigor/mend's roll: only piety above MinorHealPieFloor counts.
+// minorHeal is vigor/mend's roll: a gentler piety slope than the big heals.
 func minorHeal(tier int, pie float64, tierDiv int) float64 {
-	pieBonus := math.Max(0, pie-float64(config.MinorHealPieFloor)) * config.MinorPieHealMod
-	return pieBonus + float64(utils.Roll(config.MinorHealDieSides, 1, config.MinorHealDieBonus)) + float64(tier)/float64(tierDiv)
+	pieBonus := pie * config.MinorPieHealMod
+	return pieBonus + float64(utils.Roll(config.MinorHealDieSides, config.MinorHealDice, config.MinorHealDieBonus)) + float64(tier)/float64(tierDiv)
 }
 
 func detraumatizeRoll(tier int, pie float64) float64 {
-	return float64(config.DetraumatizeBase-config.MajorHealBaseCut) + float64(tier)/float64(config.MajorHealTierDiv) + pie*config.PieHealMod + float64(utils.Roll(10, 1, 0))
+	return float64(config.DetraumatizeBase) + float64(tier)/float64(config.MajorHealTierDiv) + pie*config.PieHealMod + float64(utils.Roll(config.DetraumatizeDieSides, config.DetraumatizeDice, 0))
 }
 
 func renewalRoll(tier int, pie float64) float64 {
@@ -429,7 +428,7 @@ func renewalRoll(tier int, pie float64) float64 {
 
 // healSpellAmount is what a character's heal spell restores. A cast uses the
 // caster's tier, piety and divinity (minor heals get only
-// MinorHealDivinityMod of it), then the low-piety and singing penalties. A
+// MinorHealDivinityMod of it, detraumatize DetraumatizeDivinityMod), then the low-piety and singing penalties. A
 // device heals as a caster of the spell's lowest casting tier with
 // BaseDevicePiety and no divinity.
 func healSpellAmount(caller *Character, spell string, roll healRoll) int {
@@ -437,6 +436,9 @@ func healSpellAmount(caller *Character, spell string, roll healRoll) int {
 		return int(roll(spellMinTier(spell), config.BaseDevicePiety))
 	}
 	divinity := caller.DivinityBonus() * .01
+	if spell == "detraumatize" {
+		divinity *= config.DetraumatizeDivinityMod
+	}
 	if spell == "vigor" || spell == "mend" {
 		divinity *= config.MinorHealDivinityMod
 		if utils.IntIn(caller.Class, config.MinorHealCasterClasses) {
@@ -770,7 +772,7 @@ func light(caller interface{}, target interface{}, magnitude int) string {
 	duration := 300
 	switch caller := caller.(type) {
 	case *Character:
-		duration = 300 + config.IntSpellEffectDuration*caller.Int.Current
+		duration = 300 + config.SpellEffectDurationBonus(max(caller.Int.Current, caller.Pie.Current), caller.Tier)
 	}
 	switch target := target.(type) {
 	case *Character:
@@ -807,7 +809,7 @@ func bless(caller interface{}, target interface{}, magnitude int) string {
 	duration := 300
 	switch caller := caller.(type) {
 	case *Character:
-		duration = 300 + config.IntSpellEffectDuration*caller.Int.Current
+		duration = 300 + config.SpellEffectDurationBonus(max(caller.Int.Current, caller.Pie.Current), caller.Tier)
 	}
 	switch target := target.(type) {
 	case *Character:
@@ -829,7 +831,7 @@ func protection(caller interface{}, target interface{}, magnitude int) string {
 	duration := 300
 	switch caller := caller.(type) {
 	case *Character:
-		duration = 300 + config.IntSpellEffectDuration*caller.Int.Current
+		duration = 300 + config.SpellEffectDurationBonus(max(caller.Int.Current, caller.Pie.Current), caller.Tier)
 	case *Mob:
 		duration += 300
 	}
@@ -864,7 +866,7 @@ func invisibility(caller interface{}, target interface{}, magnitude int) string 
 	duration := 30
 	switch caller := caller.(type) {
 	case *Character:
-		duration += config.IntSpellEffectDuration * caller.Int.Current
+		duration += config.SpellEffectDurationBonus(max(caller.Int.Current, caller.Pie.Current), caller.Tier)
 	}
 	switch target := target.(type) {
 	case *Character:
@@ -886,7 +888,7 @@ func detectInvisible(caller interface{}, target interface{}, magnitude int) stri
 	duration := 300
 	switch caller := caller.(type) {
 	case *Character:
-		duration += config.IntSpellEffectDuration * caller.Int.Current
+		duration += config.SpellEffectDurationBonus(max(caller.Int.Current, caller.Pie.Current), caller.Tier)
 	}
 	switch target := target.(type) {
 	case *Character:
@@ -1068,7 +1070,7 @@ func levitate(caller interface{}, target interface{}, magnitude int) string {
 	duration := 30
 	switch caller := caller.(type) {
 	case *Character:
-		duration += config.IntSpellEffectDuration * caller.Int.Current
+		duration += config.SpellEffectDurationBonus(max(caller.Int.Current, caller.Pie.Current), caller.Tier)
 	}
 	switch target := target.(type) {
 	case *Character:
@@ -1090,7 +1092,7 @@ func resistfire(caller interface{}, target interface{}, magnitude int) string {
 	duration := 300
 	switch caller := caller.(type) {
 	case *Character:
-		duration += config.IntSpellEffectDuration * caller.Int.Current
+		duration += config.SpellEffectDurationBonus(max(caller.Int.Current, caller.Pie.Current), caller.Tier)
 	case *Mob:
 		duration += 300
 	}
@@ -1120,7 +1122,7 @@ func resistmagic(caller interface{}, target interface{}, magnitude int) string {
 	duration := 300
 	switch caller := caller.(type) {
 	case *Character:
-		duration += config.IntSpellEffectDuration * caller.Int.Current
+		duration += config.SpellEffectDurationBonus(max(caller.Int.Current, caller.Pie.Current), caller.Tier)
 	case *Mob:
 		duration += 300
 	}
@@ -1151,7 +1153,7 @@ func resistair(caller interface{}, target interface{}, magnitude int) string {
 	duration := 300
 	switch caller := caller.(type) {
 	case *Character:
-		duration += config.IntSpellEffectDuration * caller.Int.Current
+		duration += config.SpellEffectDurationBonus(max(caller.Int.Current, caller.Pie.Current), caller.Tier)
 	case *Mob:
 		duration += 300
 	}
@@ -1182,7 +1184,7 @@ func resistwater(caller interface{}, target interface{}, magnitude int) string {
 	duration := 300
 	switch caller := caller.(type) {
 	case *Character:
-		duration += config.IntSpellEffectDuration * caller.Int.Current
+		duration += config.SpellEffectDurationBonus(max(caller.Int.Current, caller.Pie.Current), caller.Tier)
 	case *Mob:
 		duration += 300
 	}
@@ -1213,7 +1215,7 @@ func resistearth(caller interface{}, target interface{}, magnitude int) string {
 	duration := 300
 	switch caller := caller.(type) {
 	case *Character:
-		duration += config.IntSpellEffectDuration * caller.Int.Current
+		duration += config.SpellEffectDurationBonus(max(caller.Int.Current, caller.Pie.Current), caller.Tier)
 	case *Mob:
 		duration += 300
 	}
@@ -1274,10 +1276,10 @@ func inertialbarrier(caller interface{}, target interface{}, magnitude int) stri
 	if caller != target {
 		return "You can only cast this spell on yourself."
 	}
-	duration := 30
+	duration := 300
 	switch caller := caller.(type) {
 	case *Character:
-		duration += config.IntSpellEffectDuration * caller.Int.Current
+		duration += config.SpellEffectDurationBonus(max(caller.Int.Current, caller.Pie.Current), caller.Tier)
 	case *Mob:
 		duration += 300
 	}
@@ -1306,10 +1308,10 @@ func inertialbarrier(caller interface{}, target interface{}, magnitude int) stri
 }
 
 func surge(caller interface{}, target interface{}, magnitude int) string {
-	duration := 30
+	duration := 300
 	switch caller := caller.(type) {
 	case *Character:
-		duration += config.IntSpellEffectDuration * caller.Int.Current
+		duration += config.SpellEffectDurationBonus(max(caller.Int.Current, caller.Pie.Current), caller.Tier)
 	}
 	switch target := target.(type) {
 	case *Character:
@@ -1331,7 +1333,7 @@ func resistpoison(caller interface{}, target interface{}, magnitude int) string 
 	duration := 300
 	switch caller := caller.(type) {
 	case *Character:
-		duration += config.IntSpellEffectDuration * caller.Int.Current
+		duration += config.SpellEffectDurationBonus(max(caller.Int.Current, caller.Pie.Current), caller.Tier)
 	}
 	switch target := target.(type) {
 	case *Character:
@@ -1401,7 +1403,7 @@ func resilientaura(caller interface{}, target interface{}, magnitude int) string
 	duration := 300
 	switch caller := caller.(type) {
 	case *Character:
-		duration += config.IntSpellEffectDuration * caller.Int.Current
+		duration += config.SpellEffectDurationBonus(max(caller.Int.Current, caller.Pie.Current), caller.Tier)
 	}
 	switch target := target.(type) {
 	case *Character:
@@ -1423,7 +1425,7 @@ func resistdisease(caller interface{}, target interface{}, magnitude int) string
 	duration := 300
 	switch caller := caller.(type) {
 	case *Character:
-		duration += config.IntSpellEffectDuration * caller.Int.Current
+		duration += config.SpellEffectDurationBonus(max(caller.Int.Current, caller.Pie.Current), caller.Tier)
 	}
 	switch target := target.(type) {
 	case *Character:
@@ -1445,7 +1447,7 @@ func reflection(caller interface{}, target interface{}, magnitude int) string {
 	duration := 300
 	switch caller := caller.(type) {
 	case *Character:
-		duration += config.IntSpellEffectDuration * caller.Int.Current
+		duration += config.SpellEffectDurationBonus(max(caller.Int.Current, caller.Pie.Current), caller.Tier)
 	case *Mob:
 		duration += 300
 	}
@@ -1565,7 +1567,7 @@ func dodge(caller interface{}, target interface{}, magnitude int) string {
 	duration := 300
 	switch caller := caller.(type) {
 	case *Character:
-		duration += config.IntSpellEffectDuration * caller.Int.Current
+		duration += config.SpellEffectDurationBonus(max(caller.Int.Current, caller.Pie.Current), caller.Tier)
 	}
 	switch target := target.(type) {
 	case *Character:
@@ -1587,7 +1589,7 @@ func resistacid(caller interface{}, target interface{}, magnitude int) string {
 	duration := 300
 	switch caller := caller.(type) {
 	case *Character:
-		duration += config.IntSpellEffectDuration * caller.Int.Current
+		duration += config.SpellEffectDurationBonus(max(caller.Int.Current, caller.Pie.Current), caller.Tier)
 	}
 	switch target := target.(type) {
 	case *Character:

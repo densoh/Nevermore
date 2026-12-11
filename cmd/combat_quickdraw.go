@@ -118,6 +118,6 @@ func (quickdraw) process(s *state) {
 	}
 
 	s.actor.SetTimer("combat_quickdraw", config.QuickdrawCooldown)
-	performAttack(s, whatMob)
+	performAttack(s, whatMob, "")
 	s.ok = true
 }

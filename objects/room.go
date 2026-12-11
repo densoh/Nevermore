@@ -42,6 +42,9 @@ type Room struct {
 	StoreInventory    *ItemInventory
 	Songs             map[string]string
 	LockPriority      string
+	// EncounterDrought counts encounter rolls in a row that spawned nothing
+	// while the room held no hostile mobs; see EncounterDroughtBonus.
+	EncounterDrought int
 }
 
 var (
@@ -76,6 +79,7 @@ func LoadRoom(roomData map[string]interface{}) (*Room, bool) {
 		RestoreInventory(roomData["store_inventory"].(string)),
 		make(map[string]string),
 		"",
+		0,
 	}
 
 	for _, encounter := range roomData["encounters"].([]interface{}) {
@@ -299,6 +303,7 @@ func (r *Room) FirstPerson() {
 	r.EvacuateTime = time.Time{}
 	r.LastEffectTime = time.Now()
 	r.LastEncounterTime = time.Now()
+	r.EncounterDrought = 0
 	r.Mobs.RestartPerms()
 }
 
@@ -323,8 +328,16 @@ func (r *Room) Encounter() {
 			}
 			// Crowding: too many hostiles for the number of characters
 			// stops doubles and scales the spawn chance down.
-			allowDouble, chancePct := EncounterCrowding(len(r.Chars.Contents), len(r.Mobs.ListHostile()))
+			hostiles := len(r.Mobs.ListHostile())
+			allowDouble, chancePct := EncounterCrowding(len(r.Chars.Contents), hostiles)
+			// Drought: an empty room that keeps missing ramps its chance up
+			// until something spawns. Crowding and drought never overlap.
+			if hostiles > 0 {
+				r.EncounterDrought = 0
+			}
+			chancePct = chancePct * EncounterDroughtBonus(r.EncounterDrought) / 100
 			chance := (r.EncounterRate + (aug * config.MobAugmentPerCharacter)) * chancePct / 100
+			spawned := false
 			// Roll the dice and see if we get a mob here
 			if utils.Roll(100, 1, 0) <= chance {
 				// Successful roll:  Roll again to pick the mob
@@ -359,14 +372,31 @@ func (r *Room) Encounter() {
 								}
 								r.Mobs.Add(&newMob, false)
 								newMob.StartTicking()
+								spawned = true
 								break
 							}
 						}
 					}
 				}
 			}
+			if spawned {
+				r.EncounterDrought = 0
+			} else if hostiles == 0 {
+				r.EncounterDrought++
+			}
 		}
 	}
+}
+
+// EncounterDroughtBonus returns the percentage (100 and up) of the base spawn
+// chance an empty room gets after misses rolls in a row spawned nothing.
+// The first RoomEncDroughtGrace misses change nothing; each roll after that
+// adds RoomEncDroughtStep percent of the base chance, until a spawn resets it.
+func EncounterDroughtBonus(misses int) int {
+	if misses < config.RoomEncDroughtGrace {
+		return 100
+	}
+	return 100 + config.RoomEncDroughtStep*(misses-config.RoomEncDroughtGrace+1)
 }
 
 // EncounterCrowding reports whether a double spawn is allowed and what
@@ -423,6 +453,20 @@ func (r *Room) AttractionEncounter() {
 	newMob.StartTicking()
 }
 
+// envProtectedMsg builds the "your resistance protects you" line for an
+// environmental room, with the buff's time left in brackets. The line turns
+// red once the buff is inside the expiry warning window.
+func envProtectedMsg(c *Character, effectName string, msg string) string {
+	color := text.Brown
+	if effect, ok := c.Effects[effectName]; ok && effect.TimeRemaining() <= config.BuffExpiryWarningSeconds {
+		color = text.Red
+	}
+	if left := c.BuffTimeLeft(effectName); left != "" {
+		msg += " (" + left + ")"
+	}
+	return color + msg + "." + text.Reset + "\n"
+}
+
 func (r *Room) ElementalDamage() {
 	r.LastEffectTime = time.Now()
 	for _, c := range r.Chars.Contents {
@@ -436,7 +480,7 @@ func (r *Room) ElementalDamage() {
 					c.ReceiveEnvironmentalDamage(int(envDamage), "earth")
 					c.DeathCheck("was swallowed by the earth.")
 				} else {
-					if _, err := c.Write([]byte(text.Brown + "Your earth resistance protects you from the environment." + "\n")); err != nil {
+					if _, err := c.Write([]byte(envProtectedMsg(c, "resist-earth", "Your earth resistance protects you from the environment"))); err != nil {
 						log.Println("Error writing to player:", err)
 					}
 				}
@@ -448,7 +492,7 @@ func (r *Room) ElementalDamage() {
 					c.ReceiveEnvironmentalDamage(int(envDamage), "fire")
 					c.DeathCheck("was burned alive.")
 				} else {
-					if _, err := c.Write([]byte(text.Brown + "Your fire resistance protects you from the environment." + "\n")); err != nil {
+					if _, err := c.Write([]byte(envProtectedMsg(c, "resist-fire", "Your fire resistance protects you from the environment"))); err != nil {
 						log.Println("Error writing to player:", err)
 					}
 				}
@@ -460,7 +504,7 @@ func (r *Room) ElementalDamage() {
 					c.ReceiveEnvironmentalDamage(int(envDamage), "water")
 					c.DeathCheck("drowned.")
 				} else {
-					if _, err := c.Write([]byte(text.Brown + "Your water resistance protects you from the environment." + "\n")); err != nil {
+					if _, err := c.Write([]byte(envProtectedMsg(c, "resist-water", "Your water resistance protects you from the environment"))); err != nil {
 						log.Println("Error writing to player:", err)
 					}
 				}
@@ -472,7 +516,7 @@ func (r *Room) ElementalDamage() {
 					c.ReceiveEnvironmentalDamage(int(envDamage), "air")
 					c.DeathCheck("was frozen solid.")
 				} else {
-					if _, err := c.Write([]byte(text.Brown + "Your air protection protects you from the icy winds." + "\n")); err != nil {
+					if _, err := c.Write([]byte(envProtectedMsg(c, "resist-air", "Your air resistance protects you from the icy winds"))); err != nil {
 						log.Println("Error writing to player:", err)
 					}
 				}

@@ -83,7 +83,7 @@ var Classes = map[string]classDef{
 		Races:             "Human, Half-Elf, Gnome",
 		Health:            10,
 		Stamina:           11,
-		Mana:              10,
+		Mana:              11,
 		WeaponAdvancement: .4,
 	},
 	"fighter": {
@@ -116,7 +116,7 @@ var Classes = map[string]classDef{
 		Races:             "Human, Dwarven",
 		Health:            11,
 		Stamina:           15,
-		Mana:              4,
+		Mana:              5,
 		WeaponAdvancement: .7,
 	},
 	"paladin": {
@@ -127,7 +127,7 @@ var Classes = map[string]classDef{
 		Races:             "Human, Dwarf, Gnome, Orc",
 		Health:            13,
 		Stamina:           12,
-		Mana:              8,
+		Mana:              7,
 		WeaponAdvancement: .7,
 	},
 	"ranger": {
@@ -148,8 +148,8 @@ var Classes = map[string]classDef{
 		Armor:             "Light, Medium",
 		Races:             "Human, Halfling",
 		Health:            12,
-		Stamina:           14,
-		Mana:              5,
+		Stamina:           15,
+		Mana:              3,
 		WeaponAdvancement: .7,
 	},
 }

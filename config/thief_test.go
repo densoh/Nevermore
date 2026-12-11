@@ -32,16 +32,25 @@ func TestSneakAttackChance(t *testing.T) {
 // Poison dice match the agreed table.
 func TestPoisonStrikeDice(t *testing.T) {
 	cases := []struct{ tier, rank, want int }{
-		{10, 0, 1},
-		{10, 2, 1},  // 1 + 0.5
-		{13, 3, 2},  // 1 + 0.75 + 0.6 = 2.35
-		{16, 5, 3},  // 1 + 1.25 + 1.2 = 3.45
-		{20, 7, 4},  // 1 + 1.75 + 2 = 4.75
-		{25, 10, 6}, // 1 + 2.5 + 3 = 6.5
+		{10, 0, 2},
+		{10, 3, 3},   // 2 + 1.5
+		{13, 3, 4},   // 2 + 1.5 + 1.2 = 4.7
+		{16, 5, 6},   // 2 + 2.5 + 2.4 = 6.9
+		{20, 7, 9},   // 2 + 3.5 + 4 = 9.5
+		{25, 10, 13}, // 2 + 5 + 6 = 13
 	}
 	for _, c := range cases {
 		if got := PoisonStrikeDice(c.tier, c.rank); got != c.want {
 			t.Errorf("tier %d rank %d: %d dice, want %d", c.tier, c.rank, got, c.want)
+		}
+	}
+}
+
+// Flat poison is 1 + (tier-10)/2, never below 1.
+func TestPoisonStrikeFlat(t *testing.T) {
+	for tier, want := range map[int]int{5: 1, 10: 1, 11: 1, 12: 2, 15: 3, 20: 6, 25: 8} {
+		if got := PoisonStrikeFlat(tier); got != want {
+			t.Errorf("tier %d: +%d, want +%d", tier, got, want)
 		}
 	}
 }

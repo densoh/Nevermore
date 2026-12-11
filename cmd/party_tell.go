@@ -12,7 +12,7 @@ func init() {
 	addHandler(ptell{},
 		"Usage:  ptell # \n\n Send a message to your whole party.",
 		permissions.Player,
-		"ptell", "partytell")
+		"ptell", "partytell", "gtell")
 }
 
 type ptell cmd
