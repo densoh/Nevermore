@@ -5,6 +5,7 @@ import (
 	"io"
 	"log"
 	"math"
+	"sort"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -132,9 +133,6 @@ type Character struct {
 	// as Champion's Anthem. It is rolled when the song starts or is mixed in,
 	// so everyone the song reaches gets the same bonus.
 	AnthemBonus int
-	// DeviousStrike is the thief's queued devious strike ("" for none). It
-	// fires in place of their next sneak attack. Never persisted.
-	DeviousStrike string
 }
 
 func LoadCharacter(charName string, writer io.Writer, disconnect func()) (*Character, bool) {
@@ -255,7 +253,6 @@ func LoadCharacter(charName string, writer io.Writer, disconnect func()) (*Chara
 			"",
 			0,
 			0,
-			"",
 		}
 
 		// The pool formula may have changed since the character was last
@@ -1122,6 +1119,8 @@ func (c *Character) Tick() {
 		c.RestoreMana(config.ManaRegen(c.GetStat("pie"), c.GetStat("int"), c.Tier, roomMod, inCombat, blessed))
 	}
 
+	c.warnExpiringBuffs()
+
 	// Loop the currently applied effects, drop them if needed, or execute their functions as necessary
 	for name, effect := range c.Effects {
 		// Process Removing the effect
@@ -1135,6 +1134,49 @@ func (c *Character) Tick() {
 			continue
 		}
 	}
+}
+
+// expiringBuffs returns the display names, sorted, of timed spell buffs that
+// have just entered the expiry warning window, marking each as warned. A buff
+// pushed back out of the window by a recast or extension is re-armed.
+func (c *Character) expiringBuffs() []string {
+	var fading []string
+	for name, effect := range c.Effects {
+		if !config.ExpiryWarnedBuffs[name] {
+			continue
+		}
+		left := effect.TimeRemaining()
+		if left > config.BuffExpiryWarningSeconds {
+			effect.warned = false
+			continue
+		}
+		if left > 0 && !effect.warned {
+			effect.warned = true
+			fading = append(fading, config.BuffDisplayName(name))
+		}
+	}
+	sort.Strings(fading)
+	return fading
+}
+
+// warnExpiringBuffs sends one combined line for every buff about to fade.
+func (c *Character) warnExpiringBuffs() {
+	fading := c.expiringBuffs()
+	if len(fading) == 0 {
+		return
+	}
+	if _, err := c.Write([]byte(text.Yellow + "Your " + config.JoinWords(fading) + " will fade soon." + text.Reset + "\n")); err != nil {
+		log.Println("Error writing to player:", err)
+	}
+}
+
+// BuffTimeLeft describes how long a running effect has left, or "" if the
+// effect isn't running.
+func (c *Character) BuffTimeLeft(effectName string) string {
+	if effect, ok := c.Effects[effectName]; ok {
+		return config.FormatBuffTimeLeft(effect.TimeRemaining())
+	}
+	return ""
 }
 
 // Look Drop out the description of this character

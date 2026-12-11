@@ -260,7 +260,7 @@ func (help) process(s *state) {
 		if strike := strings.ToLower(subject); config.DeviousStrikeHelp[strike] != "" && canSeeHelp(s, "devious") {
 			s.msg.Actor.SendGood("Devious strike: ", strike, "\n\n", config.DeviousStrikeHelp[strike], "\n\n",
 				"Thieves learn it from a scroll, from tier ", strconv.Itoa(config.DeviousStrikeTiers[strike]),
-				". Ready it with: devious ", strike)
+				". Attack with it using: devious ", strike, " [target]")
 			return
 		}
 

@@ -16,7 +16,7 @@ func init() {
 	addHandler(feint{},
 		"Usage:  feint [target #] \n\n Strike at a target with a light, baiting blow that sets you to slip its next few attacks.  Spends your attack.  Throws extra strikes while flurrying, though a flurried feint builds no chi.  With no target named, you feint at the foe you are already fighting.",
 		permissions.Monk,
-		"feint")
+		"feint", "")
 }
 
 type feint cmd
@@ -83,7 +83,7 @@ func (feint) process(s *state) {
 	for i, mult := range plan {
 		attacks[i] = mult * config.FeintDamageMultiplier
 	}
-	result := resolveHits(s, whatMob, attacks, skillLevel, "feint")
+	result := resolveHits(s, whatMob, attacks, skillLevel, "feint", "")
 	if result.hits == 0 {
 		s.msg.Observers.SendBad(s.actor.Name + " feints at " + whatMob.Name + ", but it isn't fooled.")
 		return

@@ -9,7 +9,7 @@ func init() {
 	addHandler(sweep{},
 		"Usage:  sweep [target #] \n\n Strike low to knock a target off its feet, stunning it and drawing its attention onto you.  Throws extra strikes while flurrying, though a flurried sweep builds no chi.  With no target named, you sweep the foe you are already fighting.",
 		permissions.Monk,
-		"sweep")
+		"sweep", "")
 }
 
 type sweep cmd
@@ -60,7 +60,7 @@ func (sweep) process(s *state) {
 
 	skillLevel := attackSkillLevel(s)
 	attacks, flurried := monkAttackPlan(s, skillLevel)
-	result := resolveHits(s, whatMob, attacks, skillLevel, "sweep")
+	result := resolveHits(s, whatMob, attacks, skillLevel, "sweep", "")
 	if result.hits == 0 {
 		s.msg.Observers.SendBad(s.actor.Name + " fails to sweep " + whatMob.Name)
 		// A missed sweep still draws the mob's attention, with no threat bump.

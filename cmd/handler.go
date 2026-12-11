@@ -34,7 +34,7 @@ var handlers = map[string]handler{}
 var handlerPermission = map[string]permissions.Permissions{}
 var helpText = map[string]helpTextStruct{}
 var oocCommands = []string{"SAY", "QUIT", "HELP", "WHO", "LOOK", "IC", "$POOF", "$DEATH", "AFK", "GO", "ACT"}
-var excludeFromLogs = []string{"SAYTO", "SAY", "TELL", "OSAY", "SEND", "R", "REPLY", "REP", "PARTYTELL", "PTELL", "K", "KILL"}
+var excludeFromLogs = []string{"SAYTO", "SAY", "TELL", "OSAY", "SEND", "R", "REPLY", "REP", "PARTYTELL", "PTELL", "GTELL", "K", "KILL"}
 var reverseLookup = map[string]string{}
 
 // emotes is filled by the act handler from its emote table.

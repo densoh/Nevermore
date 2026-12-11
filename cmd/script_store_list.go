@@ -36,7 +36,8 @@ func (list) process(s *state) {
 				})
 			} else if strike, devious := config.DeviousFromSpell(item.Spell); item.ItemType == 7 && devious {
 				t.AppendRows([]table.Row{
-					{item.Name, item.StorePrice, "(D) " + strike},
+					// Spelled out: (D) is already devices.
+					{item.Name, item.StorePrice, "devious: " + strike},
 				})
 			} else if item.ItemType == 7 {
 				t.AppendRows([]table.Row{

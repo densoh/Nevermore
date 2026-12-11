@@ -296,6 +296,9 @@ func (i *Item) BaseArmor() int {
 }
 
 func (i *Item) ReturnState() string {
+	if i.MaxUses <= 0 {
+		return " is broken"
+	}
 	stamStatus := "slightly used"
 	if i.MaxUses == Items[i.ItemId].MaxUses {
 		stamStatus = "pristine"

@@ -9,7 +9,7 @@ func init() {
 	addHandler(party{},
 		"Usage:  party # \n\n List your current party information.",
 		permissions.Player,
-		"party")
+		"party", "group")
 }
 
 type party cmd

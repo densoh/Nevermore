@@ -209,8 +209,12 @@ func (e *Equipment) DamageRandomArmor() (retString string) {
 			"arms": e.Arms, "hands": e.Hands, "ring1": e.Ring1, "ring2": e.Ring2, "off": e.Off, "main": e.Main}[damageItem]
 		damaged.MaxUses -= 1
 		if damaged.MaxUses <= 0 {
-			retString = "Your " + damaged.DisplayName() + " falls apart."
+			retString = "Your " + damaged.DisplayName() + " breaks!"
 			e.UnequipSpecific(damageItem)
+			// Broken armor goes back to the pack to be repaired, like a broken weapon.
+			if e.ReturnToInventory != nil {
+				e.ReturnToInventory(damaged)
+			}
 			if damageItem == "main" {
 				retString += e.ReleaseOnBreak(damaged)
 			}

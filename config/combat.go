@@ -107,6 +107,11 @@ var (
 	// spawns stop and the spawn chance falls linearly, reaching half at
 	// chars + RoomEncCrowdHalfAt mobs and staying there.
 	RoomEncCrowdHalfAt = 4
+	// Drought: once an empty room (no hostile mobs) has missed this many
+	// encounter rolls in a row, each further roll adds RoomEncDroughtStep
+	// percent of the base chance, until something spawns.
+	RoomEncDroughtGrace = 2
+	RoomEncDroughtStep  = 20
 
 	BaseDevicePiety = 8.0
 
@@ -274,22 +279,25 @@ var (
 	// Every point of int above IntResistMagicBase blocks IntResistMagicPerPoint
 	// magic damage, times max(1, spell tier/IntResistMagicTierDiv); see
 	// IntMagicResist. (2026-10-14: was a flat int - 1 for any int above 10.)
-	IntResistMagicBase     = 10
-	IntResistMagicPerPoint = 1
-	IntResistMagicTierDiv  = 2
-	ManaPerStatPerTier     = .3 // Mana per point of the pool stat (int, or pie for divine casters and monks), per tier
-	IntSpellEffectDuration = 30 // Seconds to add
-	IntBroad               = 1  // Number of broadcasts per int point
-	IntEvalDivInt          = 3  //Divide int by this number to get eval
-	BaseEvals              = 1
-	BaseBroads             = 5
-	FizzleSave             = 25 // chance to fizzle per int below 9
+	IntResistMagicBase      = 10
+	IntResistMagicPerPoint  = 1
+	IntResistMagicTierDiv   = 2
+	ManaPerStatPerTier      = .3 // Mana per point of the pool stat (int, or pie for divine casters and monks), per tier
+	IntSpellEffectDuration  = 30 // Seconds of buff duration per point of the caster's better base int or pie
+	TierSpellEffectDuration = 15 // Seconds of buff duration per caster tier (2026-12-10)
+	IntBroad                = 1  // Number of broadcasts per int point
+	IntEvalDivInt           = 3  //Divide int by this number to get eval
+	BaseEvals               = 1
+	BaseBroads              = 5
+	FizzleSave              = 25 // chance to fizzle per int below 9
 
 	PieHealMod           = .7 // Per point
-	MinorPieHealMod      = .9 // Per point above MinorHealPieFloor, vigor/mend only
-	MinorHealPieFloor    = 10 // Piety up to this adds nothing to vigor/mend
-	MinorHealDivinityMod = .3 // Vigor/mend get 30% of the divinity bonus of detraumatize/renewal
-	PaladinDivinityMod   = .5 // Paladins get this share of their divinity bonus without the seal of faith
+	MinorPieHealMod      = .5 // Per point of piety, vigor/mend only
+	MinorHealDivinityMod = .3 // Vigor/mend get 30% of the divinity bonus of renewal
+	// Detraumatize gets 85% of the divinity bonus, paying for its higher base
+	// and tier term so device heals gain without raising divinity healers.
+	DetraumatizeDivinityMod = .85
+	PaladinDivinityMod      = .5 // Paladins get this share of their divinity bonus without the seal of faith
 
 	// Seal of justice damage bonus, in percent: (tier - TierStart)/TierDiv +
 	// pie/PieDiv + weaponLevel/WeaponDiv. About 10% at tier 10 and 25.5% at 20,
@@ -300,19 +308,24 @@ var (
 	SealJusticeTierDiv     = 1.0
 	SealJusticePieDiv      = 3.0
 	SealJusticeWeaponDiv   = 2.0
-	MinorHealTierDiv       = 4 // Vigor/mend gain +1 base per this many tiers
-	CasterMinorHealTierDiv = 3 // MinorHealTierDiv for classes in MinorHealCasterClasses
+	MinorHealTierDiv       = 3 // Vigor/mend gain +1 base per this many tiers
+	CasterMinorHealTierDiv = 2 // MinorHealTierDiv for classes in MinorHealCasterClasses
 	// Spellcasting classes; monks, fighters, barbarians and thieves keep MinorHealTierDiv.
 	MinorHealCasterClasses = []int{MAGE, CLERIC, PALADIN, BARD, RANGER}
-	MinorHealDieSides      = 6 // Vigor/mend roll 1d(sides) + MinorHealDieBonus
-	MinorHealDieBonus      = 7
+	MinorHealDice          = 2 // Vigor/mend roll (dice)d(sides) + MinorHealDieBonus
+	MinorHealDieSides      = 4
+	MinorHealDieBonus      = 4
 	DetraumatizeBase       = 20
 	RenewalBase            = 40
-	MajorHealTierDiv       = 3 // Detraumatize gains +1 base per this many tiers
-	MajorHealBaseCut       = 2 // Subtracted from detraumatize base to offset the tier bonus
+	// Detraumatize: base + tier/MajorHealTierDiv + pie*PieHealMod +
+	// (dice)d(sides). Mob heals use DetraumatizeBase too.
+	MajorHealTierDiv     = 2 // Detraumatize gains +1 base per this many tiers
+	DetraumatizeDice     = 2
+	DetraumatizeDieSides = 5
 	// Renewal has its own shape: 35 + tier/2 + pie*RenewalPieMod +
-	// 2d(5 + tier/3) before divinity, for 25 mana. It stays about 22-24%
-	// less mana-efficient than detraumatize for healers with 16+ pie.
+	// 2d(5 + tier/3) before divinity, for 22 mana (25 until 2026-12-10). It
+	// stays about 13-16% less mana-efficient than detraumatize for divinity
+	// healers; the worst case (low pie, top divinity) is about 9%.
 	RenewalBaseCut    = 5
 	RenewalTierDiv    = 2
 	RenewalPieMod     = .8
@@ -834,4 +847,12 @@ func IntMagicResist(intel int, tier int) int {
 	}
 	scale := max(IntResistMagicTierDiv, tier)
 	return (intel - IntResistMagicBase) * IntResistMagicPerPoint * scale / IntResistMagicTierDiv
+}
+
+// SpellEffectDurationBonus is the extra buff duration a player caster adds on
+// top of the spell's base: IntSpellEffectDuration per point of stat (callers
+// pass the better of base int and base pie, since 2026-12-10) plus
+// TierSpellEffectDuration per tier.
+func SpellEffectDurationBonus(stat int, tier int) int {
+	return IntSpellEffectDuration*stat + TierSpellEffectDuration*tier
 }

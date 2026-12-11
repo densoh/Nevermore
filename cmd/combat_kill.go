@@ -44,9 +44,17 @@ func (kill) process(s *state) {
 		return
 	}
 
+	attackTarget(s, s.input, "")
+}
+
+// attackTarget finds the mob args names (a name and an optional number, or
+// the current victim when args is empty) and attacks it. A devious strike
+// rides on the attack when strike names one: it is checked against the mob
+// first, and a strike that can't be used there refuses the attack.
+func attackTarget(s *state, args []string, strike string) {
 	name := ""
 	nameNum := 1
-	if len(s.words) < 1 && s.actor.Victim != nil {
+	if len(args) < 1 && s.actor.Victim != nil {
 		switch s.actor.Victim.(type) {
 		case *objects.Character:
 			name = s.actor.Victim.(*objects.Character).Name
@@ -54,13 +62,13 @@ func (kill) process(s *state) {
 			name = s.actor.Victim.(*objects.Mob).Name
 			nameNum = s.where.Mobs.GetNumber(s.actor.Victim.(*objects.Mob))
 		}
-	} else {
-		name = s.input[0]
+	} else if len(args) > 0 {
+		name = args[0]
 	}
 
-	if len(s.words) > 1 {
+	if len(args) > 1 {
 		// Try to snag a number off the list
-		if val, err := strconv.Atoi(s.words[1]); err == nil {
+		if val, err := strconv.Atoi(args[1]); err == nil {
 			nameNum = val
 		}
 	}
@@ -68,6 +76,9 @@ func (kill) process(s *state) {
 	var whatMob *objects.Mob
 	whatMob = s.where.Mobs.Search(name, nameNum, s.actor)
 	if whatMob != nil {
+		if strike != "" && !deviousUsable(s, whatMob, strike) {
+			return
+		}
 		s.actor.Victim = whatMob
 		s.actor.MarkCombat()
 
@@ -104,7 +115,7 @@ func (kill) process(s *state) {
 			return
 		}
 
-		performAttack(s, whatMob)
+		performAttack(s, whatMob, strike)
 		return
 
 	}
@@ -145,7 +156,7 @@ func weaponInRange(s *state, weapon *objects.Item, whatMob *objects.Mob) (bool, 
 // damage multipliers are then handed out to the landed hits in order, so whichever
 // swing connects first always takes the full damage slot and any critical or double
 // roll rides on it.
-func performAttack(s *state, whatMob *objects.Mob) {
+func performAttack(s *state, whatMob *objects.Mob, strike string) {
 	recklessAttack(s)
 	// use a list of attacks,  so we can expand this later if other classes get multi style attacks
 	attacks := []float64{
@@ -217,7 +228,7 @@ func performAttack(s *state, whatMob *objects.Mob) {
 		attacks, flurried = monkAttackPlan(s, skillLevel)
 	}
 
-	result := resolveHits(s, whatMob, attacks, skillLevel, "kill")
+	result := resolveHits(s, whatMob, attacks, skillLevel, "kill", strike)
 	if s.actor.Class == config.MONK && result.hits > 0 && !flurried {
 		gainChiFromHits(s, result.chiHits())
 	}
@@ -305,7 +316,7 @@ func (r hitResult) chiHits() int {
 // multipliers are then handed out to the landed hits in order, so whichever
 // swing connects first always takes the full damage slot and any critical or
 // double roll rides on it. Damage and reflection are totalled and reported once.
-func resolveHits(s *state, whatMob *objects.Mob, attacks []float64, skillLevel int, metric string) hitResult {
+func resolveHits(s *state, whatMob *objects.Mob, attacks []float64, skillLevel int, metric string, strike string) hitResult {
 	result := hitResult{weaponDamage: 1}
 	lvlDiff, engaged := whatMob.Level-s.actor.Tier, whatMob.EngagedCount(s.actor)
 	baseMiss := DetermineMissChance(s, lvlDiff, engaged)
@@ -361,11 +372,11 @@ func resolveHits(s *state, whatMob *objects.Mob, attacks []float64, skillLevel i
 
 		rawDamage := int(math.Ceil(float64(s.actor.InflictDamage()) * mult))
 		// Sneak attack rides on the first landed hit, after the multiplier
-		// (crits don't multiply it) and before armor. A queued devious strike
-		// takes its place.
+		// (crits don't multiply it) and before armor. A devious strike the
+		// attack carries takes its place.
 		sneak := 0
 		if hit == 0 && sneakAttackLands(s, whatMob) {
-			if strike := deviousFor(s.actor, whatMob); strike != "" {
+			if strike != "" {
 				devious = strike
 			} else if sneak = sneakAttackDamage(s); sneak > 0 {
 				s.msg.Actor.SendGood("You sneak up on the enemy!")
@@ -397,6 +408,8 @@ func resolveHits(s *state, whatMob *objects.Mob, attacks []float64, skillLevel i
 	}
 	if devious != "" {
 		fireDevious(s, whatMob, devious)
+	} else if strike != "" {
+		s.msg.Actor.SendBad("You can't find an opening for your devious strike.")
 	}
 	if crushing {
 		whatMob.StunBy(config.CrushingStuns, "crushing-stun", s.actor)

@@ -55,46 +55,10 @@ func TestPoisonStrikeTick(t *testing.T) {
 	mob.PoisonResistance = 0
 	dotTick(poisonStrike, ctx, mob, 1)
 	took := 1000 - mob.Stam.Current
-	if took < 3 || took > 12 { // 3d4, armor ignored
-		t.Errorf("tick took %d, want 3d4", took)
+	if took < 10 || took > 22 { // 6d3+4, armor ignored
+		t.Errorf("tick took %d, want 6d3+4", took)
 	}
 	if owner.Skills[11].Value <= 0 {
 		t.Error("poison tick didn't train stealth")
-	}
-}
-
-// The fight ending drops the queued strike of a thief who fought the mob;
-// one who queued before the pull keeps theirs.
-func TestDeviousDroppedWhenFightEnds(t *testing.T) {
-	const roomId = -4344
-	fighter := &Character{Object: Object{Name: "Sly"}, DeviousStrike: config.DeviousPoison}
-	waiting := &Character{Object: Object{Name: "Patient"}, DeviousStrike: config.DeviousExpose}
-	mob := &Mob{Stam: Meter{Max: 10, Current: 0}, ThreatTable: map[string]int{"Sly": 5}}
-	other := &Mob{Stam: Meter{Max: 10, Current: 10}, ThreatTable: map[string]int{}}
-	inv := &MobInventory{ParentId: roomId, Contents: []*Mob{mob, other}}
-	Rooms[roomId] = &Room{RoomId: roomId, Mobs: inv, Chars: &CharInventory{Contents: []*Character{fighter, waiting}}}
-	defer delete(Rooms, roomId)
-
-	inv.Remove(mob)
-	if fighter.DeviousStrike != "" {
-		t.Error("strike kept after the fight ended")
-	}
-	if waiting.DeviousStrike != config.DeviousExpose {
-		t.Error("a thief who never fought lost their strike")
-	}
-}
-
-// Leaving a room lets the readied strike go.
-func TestDeviousDroppedOnLeavingRoom(t *testing.T) {
-	const roomId = -4345
-	thief := &Character{Object: Object{Name: "Sly"}, DeviousStrike: config.DeviousPoison}
-	stays := &Character{Object: Object{Name: "Tank"}}
-	inv := &CharInventory{ParentId: roomId, Contents: []*Character{thief, stays}}
-	Rooms[roomId] = &Room{RoomId: roomId, Chars: inv, Mobs: &MobInventory{ParentId: roomId}}
-	defer delete(Rooms, roomId)
-
-	inv.Remove(thief)
-	if thief.DeviousStrike != "" {
-		t.Error("strike kept after leaving the room")
 	}
 }

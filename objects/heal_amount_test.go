@@ -24,12 +24,12 @@ func TestDeviceHealRanges(t *testing.T) {
 		roll     healRoll
 		min, max float64
 	}{
-		// pie 8 is under the floor, so (8..13) + 1/4
-		{"vigor", minorHealRoll, 8.25, 13.25},
-		// (8..13) + 3/4
-		{"mend", minorHealRoll, 8.75, 13.75},
+		// 8*.5 + 2d4+4 (6..12) + 1/3
+		{"vigor", minorHealRoll, 4 + 6 + 1.0/3, 4 + 12 + 1.0/3},
+		// 8*.5 + (6..12) + 3/3
+		{"mend", minorHealRoll, 4 + 7, 4 + 13},
 		// 18 + 7/3 + 8*.7 + (1..10)
-		{"detraumatize", detraumatizeRoll, 18 + 7.0/3 + 5.6 + 1, 18 + 7.0/3 + 5.6 + 10},
+		{"detraumatize", detraumatizeRoll, 20 + 7.0/2 + 5.6 + 2, 20 + 7.0/2 + 5.6 + 10},
 		// 35 + 11/2 + 8*.8 + 2d8
 		{"renewal", renewalRoll, 48.9, 62.9},
 	}
@@ -44,8 +44,8 @@ func TestDeviceHealRanges(t *testing.T) {
 	}
 }
 
-// Vigor/mend count only piety above the floor, and spellcasting classes gain
-// the tier bonus at tier/3 instead of tier/4.
+// Vigor/mend count half of piety, and spellcasting classes gain
+// the tier bonus at tier/2 instead of tier/3.
 func TestMinorHealShape(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -54,9 +54,9 @@ func TestMinorHealShape(t *testing.T) {
 		pie      float64
 		min, max float64
 	}{
-		{"low pie counts nothing", minorHealRoll, 12, 8, 8 + 3, 13 + 3},
-		{"pie above floor", minorHealRoll, 12, 20, 9 + 8 + 3, 9 + 13 + 3},
-		{"caster tier bonus", casterMinorHealRoll, 12, 20, 9 + 8 + 4, 9 + 13 + 4},
+		{"low pie", minorHealRoll, 12, 8, 4 + 6 + 4, 4 + 12 + 4},
+		{"high pie", minorHealRoll, 12, 20, 10 + 6 + 4, 10 + 12 + 4},
+		{"caster tier bonus", casterMinorHealRoll, 12, 20, 10 + 6 + 6, 10 + 12 + 6},
 	}
 	for _, tc := range cases {
 		for i := 0; i < 2000; i++ {

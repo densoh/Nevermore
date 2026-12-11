@@ -16,6 +16,9 @@ type Effect struct {
 	effectOff   func()
 	magnitude   int
 	stacks      int
+	// warned is set once the expiry warning has been sent, and cleared
+	// whenever the effect again has more than the warning window left.
+	warned bool
 }
 
 func (e *Effect) AlterTime(duration float64) {
@@ -54,7 +57,8 @@ func NewEffect(length string, interval int, magnitude int, effect func(triggers 
 		effect,
 		effectOff,
 		magnitude,
-		1}
+		1,
+		false}
 }
 
 func (e *Effect) RunEffect() {
