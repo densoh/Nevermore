@@ -12,8 +12,9 @@ func init() {
 	addHandler(devious{},
 		"Usage:  devious <strike> [target] [#]\n\n"+
 			"Attack with a devious strike. If the hit lands as a sneak attack, the\n"+
-			"strike goes in its place; otherwise it is an ordinary hit. With no\n"+
-			"target it attacks whatever you are fighting.\n\n"+
+			"strike goes in its place; otherwise it is an ordinary hit, so it works\n"+
+			"as your regular attack. With no target it attacks whatever you are\n"+
+			"fighting.\n\n"+
 			"  devious                     show the strikes you know\n"+
 			"  devious <strike> [target]   attack with a strike\n\n"+
 			"Devious strikes are learned from scrolls.\n\n"+

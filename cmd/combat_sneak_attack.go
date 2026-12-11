@@ -50,29 +50,6 @@ func sneakAttackDamage(s *state) int {
 	return utils.Roll(config.SneakAttackSides, dice, 0)
 }
 
-// deviousUsable reports whether the actor can open an attack on whatMob with
-// strike, telling them why not when they can't. The strike needs a hit that
-// could sneak attack: a melee weapon and a mob that isn't targeting the thief,
-// with fewer than four others on them.
-func deviousUsable(s *state, whatMob *objects.Mob, strike string) bool {
-	main := s.actor.Equipment.Main
-	switch {
-	case main == nil:
-		s.msg.Actor.SendBad("You have no weapon to attack with.")
-	case main.ItemType == 4:
-		s.msg.Actor.SendBad("You can't land a devious strike with a ranged weapon.")
-	case whatMob.CurrentTarget == s.actor.Name:
-		s.msg.Actor.SendBad("The " + whatMob.Name + " is watching you too closely for a devious strike.")
-	default:
-		if ok, _ := sneakAttackOdds(s.actor, whatMob); !ok {
-			s.msg.Actor.SendBad("Too many enemies are on you to slip in a devious strike.")
-			return false
-		}
-		return true
-	}
-	return false
-}
-
 // deviousCallbacks maps each strike to its hit callback.
 var deviousCallbacks = map[string]string{
 	config.DeviousPoison: "devious-apply-poison",

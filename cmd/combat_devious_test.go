@@ -34,42 +34,6 @@ func TestMatchDevious(t *testing.T) {
 	}
 }
 
-// A devious strike needs a hit that could sneak attack.
-func TestDeviousUsable(t *testing.T) {
-	s := attackerState(config.THIEF, &objects.Item{ItemType: 0})
-	s.msg.Actor = &message.Buffer{}
-	s.actor.Name = "Sly"
-	s.actor.Tier = 12
-	s.actor.ParentId = -9202
-	mob := sneakMob("Tank")
-	mob.Flags = map[string]bool{}
-	room := &objects.Room{Mobs: &objects.MobInventory{Contents: []*objects.Mob{mob}}}
-	objects.Rooms[s.actor.ParentId] = room
-	defer delete(objects.Rooms, s.actor.ParentId)
-
-	if !deviousUsable(s, mob, config.DeviousExpose) {
-		t.Fatal("fresh mob not on the thief refused expose")
-	}
-	mob.Expose()
-	if !deviousUsable(s, mob, config.DeviousExpose) {
-		t.Error("expose refused on an exposed mob; it should swing and do nothing")
-	}
-	room.Mobs.Contents = append(room.Mobs.Contents, sneakMob("Sly"), sneakMob("Sly"), sneakMob("Sly"), sneakMob("Sly"))
-	if deviousUsable(s, mob, config.DeviousPoison) {
-		t.Error("allowed with four other mobs on the thief")
-	}
-	room.Mobs.Contents = room.Mobs.Contents[:1]
-	mob.CurrentTarget = "Sly"
-	if deviousUsable(s, mob, config.DeviousPoison) {
-		t.Error("allowed on a mob targeting the thief")
-	}
-	mob.CurrentTarget = "Tank"
-	s.actor.Equipment.Main.ItemType = 4
-	if deviousUsable(s, mob, config.DeviousPoison) {
-		t.Error("allowed with a ranged weapon")
-	}
-}
-
 // Expose weakness lands once; a second one on the same mob does nothing.
 func TestFireDeviousExpose(t *testing.T) {
 	s := attackerState(config.THIEF, &objects.Item{ItemType: 0})

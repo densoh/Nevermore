@@ -49,8 +49,8 @@ func (kill) process(s *state) {
 
 // attackTarget finds the mob args names (a name and an optional number, or
 // the current victim when args is empty) and attacks it. A devious strike
-// rides on the attack when strike names one: it is checked against the mob
-// first, and a strike that can't be used there refuses the attack.
+// rides on the attack when strike names one; if it can't land, the attack
+// still goes through as a plain hit.
 func attackTarget(s *state, args []string, strike string) {
 	name := ""
 	nameNum := 1
@@ -76,9 +76,6 @@ func attackTarget(s *state, args []string, strike string) {
 	var whatMob *objects.Mob
 	whatMob = s.where.Mobs.Search(name, nameNum, s.actor)
 	if whatMob != nil {
-		if strike != "" && !deviousUsable(s, whatMob, strike) {
-			return
-		}
 		s.actor.Victim = whatMob
 		s.actor.MarkCombat()
 
@@ -115,6 +112,13 @@ func attackTarget(s *state, args []string, strike string) {
 			return
 		}
 
+		// A devious strike needs a melee hit; with a ranged weapon it swings as
+		// a plain hit. Otherwise a hit that doesn't sneak attack reports there
+		// was no opening.
+		if strike != "" && weapon != nil && weapon.ItemType == 4 {
+			s.msg.Actor.SendBad("You can't land a devious strike with a ranged weapon.")
+			strike = ""
+		}
 		performAttack(s, whatMob, strike)
 		return
 
